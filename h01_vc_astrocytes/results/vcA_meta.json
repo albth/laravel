@@ -1,0 +1,37 @@
+{
+ "name": "vcA",
+ "soma_id": 8108,
+ "c3": 30518777863,
+ "celltype": "ASTROCYTE",
+ "layer": "Layer 4",
+ "center_um": [
+  2108.6,
+  1209.0,
+  97.2
+ ],
+ "soma_center": [
+  -1.27,
+  0.39,
+  -0.04
+ ],
+ "soma_r": 6.07,
+ "soma_vol": 939,
+ "gap_to_lumen_um": 0.3,
+ "n_endfeet": 0,
+ "clusters": [
+  {
+   "area": 1774.4,
+   "soma": true,
+   "pos": [
+    2.15,
+    17.99,
+    -6.74
+   ],
+   "dist": 5.95
+  }
+ ],
+ "area_total": 39837,
+ "area_peri": 1774,
+ "radius_um": 55.0,
+ "gap_centre_um": 6.22
+}

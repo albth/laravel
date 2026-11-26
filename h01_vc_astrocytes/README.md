@@ -87,44 +87,92 @@ Chance, not other cell types, is the right control: raw contact rate tracks
 soma volume, and astrocyte somata (881 µm³) are about a third the size of
 pyramidal somata (2,809 µm³).
 
-## Results so far
+## Results
 
 `results/soma_vessel_gaps.csv` — 34,433 somata over 47 tiles (~70% of the
-volume), soma-surface-to-lumen gaps.
+volume). `results/null_enrichment.csv` — 2,500 somata (500 each of five
+classes) over 12 depth-stratified tiles, 50 displacements each.
 
-| cell type | n | median gap | <1 µm | <2 µm | <3 µm | soma volume |
+### Enrichment against the shape-preserving null
+
+Contact = soma surface within 1 µm of a vessel lumen. Chance = the same shape
+given 10-40 µm random rigid displacements in its own tissue, as in MICrONS.
+
+| cell type | n | surface (vox) | observed | chance | enrichment | 95% CI |
 |---|---|---|---|---|---|---|
-| microglia / OPC | 2,399 | 11.3 µm | 25.3% | 30.1% | 35.4% | 178 µm³ |
-| oligodendrocyte | 3,336 | 14.6 µm | 18.6% | 24.2% | 29.8% | 206 µm³ |
-| pyramidal | 3,569 | 13.8 µm | 4.0% | 5.4% | 9.8% | 2,809 µm³ |
-| interneuron | 2,238 | 15.2 µm | 3.4% | 5.2% | 9.3% | 1,060 µm³ |
-| astrocyte | 2,388 | 14.8 µm | 3.4% | 4.0% | 7.9% | 881 µm³ |
+| **astrocyte** | 500 | 2,175 | 5.40% | 1.34% | **4.03×** | 2.65–5.52 |
+| microglia / OPC | 500 | 369 | 20.00% | 1.13% | 17.67× | 14.82–21.07 |
+| oligodendrocyte | 500 | 444 | 13.40% | 0.91% | 14.76× | 11.57–18.52 |
+| pyramidal | 500 | 4,369 | 5.00% | 1.78% | 2.82× | 1.80–3.91 |
+| interneuron | 500 | 2,092 | 3.00% | 1.32% | 2.27× | 1.25–3.47 |
 
-(from the first 15,238 measured; the merged table above supersedes it.)
+Chance scales with soma surface (pyramidal 1.78% > astrocyte 1.34% >
+microglia 1.13%), which is the sanity check that the null is behaving.
+
+### Human vs mouse
+
+| | mouse (MICrONS) | human (H01) |
+|---|---|---|
+| observed astrocytes contacting | 5.59% | 5.40% |
+| chance | 2.23% | 1.34% |
+| **enrichment** | **2.51×** (2.24–2.78) | **4.03×** (2.65–5.52) |
+| astrocyte ÷ pyramidal enrichment | 3.0× | 1.4× |
+| astrocyte ÷ interneuron enrichment | 14.4× | 1.8× |
+
+**The same share of astrocytes sits on a vessel in both species, and in both
+it is well above chance.** Human cortex is less vascular, so chance is lower
+and the enrichment ratio is correspondingly higher. The comparison is
+conservative in the right direction: MICrONS measured *nucleus*-to-lumen and
+H01 measures *soma*-to-lumen, and the nucleus sits inside the soma, so the
+mouse criterion is the stricter one.
+
+What does **not** replicate is the specificity. In mouse, neurons were
+*depleted* (pyramidal 0.84×, basket 0.17×) so the effect was astrocyte-
+specific; in human every class scores above chance, and astrocytes exceed
+pyramidal cells by only 1.4×. Neither null rejects overlap with other cell
+bodies, only with vessels, so random placements can land where no soma could
+sit — a bias that grows with the neuropil-to-soma ratio, which is far higher
+in human. Treat the human cross-type contrast as an upper bound on
+specificity until a cell-body-aware null is run.
+
+Two classes diverge sharply between species: oligodendrocytes (14.8× human
+vs 1.9× mouse) and microglia/OPC (17.7× vs 6.8×). Either human perivascular
+glial positioning genuinely differs, or H01's `MG_OPC` and `OLIGO` classes
+absorb perivascular macrophages and pericytes that MICrONS typed separately.
+Not resolved here; the astrocyte and pyramidal numbers do not depend on it.
+
+### Prevalence and morphology
 
 Of 708 interior, typical-sized astrocytes, **19 (2.7%) are vessel-coupled**
 (gap < 1.5 µm) against 306 clearly typical ones. Every vc candidate reads
 exactly 0.3 µm — the 512 nm grid floor — so they are touching, not merely
 close. The split is bimodal, not a continuum.
+`figures/verify_vc.png` shows six against raw EM at 32 nm.
 
-`figures/verify_vc.png` shows six of them against raw EM at 32 nm: green =
-astrocyte soma, blue = segmented lumen, with red blood cells visible in one
-vessel. `figures/vesselzoom.png` shows why class 4 and the lumen segmentation
-are different objects (wall vs lumen), not competing ones.
+The two animation exemplars are the contrast in one frame:
 
-**Enrichment against the null is still running** and is the number comparable
-to the 2.5× measured in mouse. Raw rates alone cannot answer the question.
+| | typical (soma 11974, L3) | vessel-coupled (soma 8108, L4) |
+|---|---|---|
+| soma surface → lumen | 22.6 µm | 0.3 µm |
+| distal endfeet | 3 | 0 |
+| cell-body contact | no | yes, with sheath |
+
+`movie/` rebuilds the 42 s split-screen animation from the released meshes:
+`export_cell.py` writes the classified cell and vessel surfaces,
+`movie.html` renders them, `render.sh` captures and encodes.
 
 ### Limitations
 
-* Coverage is 47 of 117 tiles; the null covers y = 346–1920 µm, roughly layer 1
-  to layer 5. Layer 6 and white matter are not yet included.
+* Coverage is 47 of 117 tiles; the null spans y = 346–1920 µm, roughly layer 1
+  to layer 5. Layer 6 and white matter are not included.
 * Gaps are measured on a 512 nm grid, so the resolution floor is 320 nm.
+  Surface points are subsampled by a fixed stride (never to a fixed count,
+  which would equalise effective surface area across cell types and inflate
+  the enrichment of large somata).
 * `blood_vessels_segmented` may miss some capillaries. Incompleteness dilutes
   all cell types equally, so ratios are more robust than absolute rates.
 * A soma apposed to a capillary sits outside the basal lamina, so its
-  soma-to-lumen gap includes the wall (~0.5–1.5 µm). The 2 µm and 3 µm columns
-  are the relevant ones for apposition; <1 µm selects cells inside the wall.
+  soma-to-lumen gap includes the wall (~0.5–1.5 µm).
 
 ## Reproducing
 

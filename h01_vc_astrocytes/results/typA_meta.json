@@ -1,0 +1,57 @@
+{
+ "name": "typA",
+ "soma_id": 11974,
+ "c3": 3603162823,
+ "celltype": "ASTROCYTE",
+ "layer": "Layer 3",
+ "center_um": [
+  2246.8,
+  1101.7,
+  84.5
+ ],
+ "soma_center": [
+  0.04,
+  1.24,
+  -1.21
+ ],
+ "soma_r": 6.73,
+ "soma_vol": 1279,
+ "gap_to_lumen_um": 22.6,
+ "n_endfeet": 3,
+ "clusters": [
+  {
+   "area": 1057.6,
+   "soma": false,
+   "pos": [
+    4.28,
+    -29.7,
+    -18.47
+   ],
+   "dist": 30.66
+  },
+  {
+   "area": 259.9,
+   "soma": false,
+   "pos": [
+    32.9,
+    -29.35,
+    28.17
+   ],
+   "dist": 49.82
+  },
+  {
+   "area": 174.5,
+   "soma": false,
+   "pos": [
+    38.22,
+    -32.44,
+    9.96
+   ],
+   "dist": 47.22
+  }
+ ],
+ "area_total": 44038,
+ "area_peri": 1492,
+ "radius_um": 55.0,
+ "gap_centre_um": 29.76
+}

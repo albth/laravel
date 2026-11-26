@@ -24,9 +24,11 @@ WIDX = int(sys.argv[1]) if len(sys.argv) > 2 else 0
 NW = int(sys.argv[2]) if len(sys.argv) > 2 else 1
 OUT = 'pass2_null.csv' if NW == 1 else f'pass2_null_w{WIDX}.csv'
 TILE_UM, HALO_UM = 320.0, 28.0
-NPLACE = 60
+NPLACE = 50
+SURF_STRIDE = 3     # subsample surface points; preserves relative area
 MAX_PER_TYPE = 500
 EDGE_UM = 12.0
+SHIFT_MIN_NM, SHIFT_MAX_NM = 10_000.0, 40_000.0   # as in the MICrONS null
 rng = np.random.default_rng(11 + WIDX)
 
 cv = lambda p: CloudVolume(f'{B}/{p}', progress=False, use_https=True,
@@ -64,6 +66,8 @@ g = g[g.tile.isin(pick)]
 print(f'{len(pick)} tiles chosen (stratified by depth), spanning x '
       f'{g.xnm.min()/1000:.0f}-{g.xnm.max()/1000:.0f} um, '
       f'y {g.ynm.min()/1000:.0f}-{g.ynm.max()/1000:.0f} um', flush=True)
+KEEP = ('ASTROCYTE', 'MG_OPC', 'OLIGO', 'PYRAMIDAL', 'INTERNEURON')
+g = g[g.celltype.isin(KEEP)]
 sel = pd.concat([sub if len(sub) <= MAX_PER_TYPE
                  else sub.sample(MAX_PER_TYPE, random_state=5)
                  for _, sub in g.groupby('celltype')])
@@ -139,11 +143,24 @@ for ti in sorted(sel.tile.unique()):
         del tissue, lum, ok
         continue
 
-    def draw(k):
+    def draw(k, centre):
+        """Random rigid displacement of 10-40 um from the cell's own position.
+
+        This matches the MICrONS null (20 shifts of 10-40 um per nucleus). A
+        uniform-over-the-tile null is not equivalent: real somata sit in
+        cell-body-friendly gaps that are systematically nearer vessels than an
+        arbitrary tissue position, which makes every cell type look enriched.
+        """
         out, got = [], 0
-        for _ in range(12):
-            p = np.stack([rng.integers(0, shape[i], k * 2) for i in range(3)], 1)
-            p = p[ok[p[:, 0], p[:, 1], p[:, 2]]]
+        for _ in range(16):
+            n = k * 3
+            v = rng.normal(size=(n, 3))
+            v /= np.linalg.norm(v, axis=1, keepdims=True)
+            mag = rng.uniform(SHIFT_MIN_NM, SHIFT_MAX_NM, n)[:, None]
+            p = np.round(centre + v * mag / RMK).astype(int)
+            p = p[np.all((p >= 0) & (p < shape), axis=1)]
+            if len(p):
+                p = p[ok[p[:, 0], p[:, 1], p[:, 2]]]
             if len(p):
                 out.append(p)
                 got += len(p)
@@ -173,6 +190,12 @@ for ti in sorted(sel.tile.unique()):
         loc = np.zeros(v512.max(0) - mn + 3, bool)
         loc[tuple((v512 - mn + 1).T)] = True
         soff = np.argwhere(loc & ~ndi.binary_erosion(loc, st6, border_value=0)) - 1 + mn
+        n_surf_full = len(soff)
+        if len(soff) >= 300:
+            # Subsample by a fixed STRIDE, not to a fixed count. A fixed count
+            # equalises effective surface area across cell types, which flattens
+            # the chance rate and inflates the enrichment of large somata.
+            soff = soff[::3]
         cen = np.round(v512.mean(0)).astype(int)
         soff_r, ioff_r = soff - cen, v512 - cen
 
@@ -183,7 +206,7 @@ for ti in sorted(sel.tile.unique()):
         while nval < NPLACE and ntry < NPLACE * 20:
             k = min(NPLACE, NPLACE * 20 - ntry)
             ntry += k
-            c = draw(k)
+            c = draw(k, cen)
             if not len(c):
                 continue
             ip = c[:, None, :] + ioff_r[None, :, :]
@@ -206,7 +229,7 @@ for ti in sorted(sel.tile.unique()):
             nval += len(dmin)
         if nval < 10:
             continue
-        rows.append((sid, s.celltype, s.layer, ti, len(v512), len(soff),
+        rows.append((sid, s.celltype, s.layer, ti, len(v512), n_surf_full,
                      round(obs, 1), round(hits / nval, 4), round(lt2 / nval, 4),
                      round(lt3 / nval, 4),
                      round(float(np.median(np.concatenate(meds))), 1), nval))
