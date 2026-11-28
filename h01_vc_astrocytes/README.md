@@ -185,3 +185,18 @@ curl -O https://storage.googleapis.com/h01-release/data/20210601/c3/tables/somas
 then run `scripts/launch.sh` (sweep) followed by `scripts/launch_null.sh`.
 Both are restartable and skip tiles already recorded. Run them one at a time:
 the two together exceed a 15 GB box.
+
+## Presentation figures
+
+`scripts/simple_figs.py` builds two one-argument figures:
+
+* `figures/Fig1_h01_simple.*` — **"a cell body is either on a vessel or it is not"**:
+  the distance distribution (bimodal, with a near-empty 1-2 um band), observed vs
+  chance per cell class, and the layer breakdown (every layer plus white matter,
+  commonest in layer 5 at 8.7%).
+* `figures/Fig2_compare_simple.*` — **"the same share of astrocytes in both
+  species"**: 5.4% human vs 5.6% mouse observed, but lower chance in human, so
+  higher enrichment; plus the per-class comparison with its caveat on the figure.
+
+Spec, presentation scripts and the honest limits:
+https://claude.ai/artifact/YZmuRSJVyPirA29FCMX22E
