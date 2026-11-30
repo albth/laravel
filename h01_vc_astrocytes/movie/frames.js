@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
-  const [out, fps, T, only] = process.argv.slice(2);
+  const [mode, out, fps, T, only] = process.argv.slice(2);
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({
     executablePath: '/opt/pw-browsers/chromium',
@@ -12,7 +12,7 @@ const fs = require('fs');
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   p.on('console', m => { if (m.type() === 'error') console.log('PAGE', m.text()); });
   p.on('pageerror', e => console.log('PAGEERR', e.message));
-  await p.goto('http://localhost:8799/movie.html');
+  await p.goto('http://localhost:8799/movie.html?mode=' + mode);
   await p.waitForFunction(() => window.READY === true, { timeout: 180000 });
   const times = only ? only.split(',').map(Number)
                      : [...Array(Math.round(T * fps)).keys()].map(i => i / fps);

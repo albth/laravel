@@ -5,142 +5,183 @@
 html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--bg);
  color:var(--fg);font-family:"DejaVu Sans",Helvetica,Arial,sans-serif}
 canvas{position:absolute;left:0;top:0}
-.hdr{position:absolute;top:30px;width:860px}
-.hdr.l{left:46px}.hdr.r{left:1014px}
+.hdr{position:absolute;top:30px}
 .kick{font-size:16px;letter-spacing:.15em;text-transform:uppercase;font-weight:700;margin-bottom:6px}
-.kick.l{color:var(--endfoot)}.kick.r{color:var(--contact)}
 .ttl{font-family:"DejaVu Serif",Georgia,serif;font-size:37px;font-weight:700;line-height:1.12}
 .sub{font-size:19px;color:var(--muted);margin-top:7px}
-.legend{position:absolute;top:196px;display:grid;gap:8px;font-size:18px}
-.legend.l{left:46px}.legend.r{left:1014px}
+.legend{position:absolute;display:grid;gap:8px;font-size:18px}
 .legend div{display:flex;align-items:center;gap:10px}
 .legend i{width:19px;height:19px;border-radius:4px}
-.divider{position:absolute;left:959px;top:28px;bottom:160px;width:2px;background:var(--line)}
-.scale{position:absolute;bottom:182px;font-size:15px;color:var(--muted)}
-.scale.l{left:58px}.scale.r{left:1026px}
+#divider{position:absolute;left:959px;top:28px;bottom:160px;width:2px;background:var(--line)}
+.scale{position:absolute;font-size:15px;color:var(--muted)}
 .scale span{display:block;height:4px;background:var(--fg);margin-bottom:6px;border-radius:2px}
-.foot{position:absolute;left:0;right:0;bottom:0;height:160px;background:#080d16;border-top:1px solid var(--line)}
-.cap{position:absolute;left:70px;right:70px;top:26px;text-align:center;font-size:26px;
+#foot{position:absolute;left:0;right:0;bottom:0;height:160px;background:#080d16;border-top:1px solid var(--line)}
+#cap{position:absolute;left:70px;right:70px;top:26px;text-align:center;font-size:26px;
  font-weight:600;line-height:1.35}
-.src{position:absolute;left:70px;right:70px;bottom:14px;font-size:14px;color:#6f7a92;text-align:center}
-.stats{position:absolute;left:0;right:0;top:700px;display:flex;justify-content:center;gap:34px;opacity:0}
+#src{position:absolute;left:70px;right:70px;bottom:14px;font-size:14px;color:#6f7a92;text-align:center}
+#stats{position:absolute;left:0;right:0;top:700px;display:flex;justify-content:center;gap:34px;opacity:0}
 .card{background:rgba(8,13,22,.94);border:1px solid var(--line);border-radius:12px;padding:15px 22px;width:400px}
 .card h4{margin:0 0 9px;font-size:15px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
 .card .row{display:flex;justify-content:space-between;font-size:20px;margin:5px 0}
 .card b{font-variant-numeric:tabular-nums}
 </style></head><body>
 <canvas id="c" width="1920" height="1080"></canvas>
-<div class="divider"></div>
-<div class="hdr l"><div class="kick l">Typical astrocyte</div>
- <div class="ttl">Processes reach the vessel</div><div class="sub" id="sL"></div></div>
-<div class="hdr r"><div class="kick r">Vessel-coupled astrocyte</div>
- <div class="ttl">The cell body itself sits on it</div><div class="sub" id="sR"></div></div>
-<div class="legend l" id="lgL"></div><div class="legend r" id="lgR"></div>
-<div class="scale l"><span id="sbL"></span>20 µm</div>
-<div class="scale r"><span id="sbR"></span>20 µm</div>
-<div class="stats" id="stats"></div>
-<div class="foot"><div class="cap" id="cap"></div>
- <div class="src">H01 human temporal cortex (Shapson-Coe et al. 2024) · c3 segmentation, lod 2 ·
-  vessel surface from blood_vessels_segmented · 55 µm radius around each soma</div></div>
+<div id="divider"></div>
+<div class="hdr" id="hL"></div><div class="hdr" id="hR"></div>
+<div class="legend" id="lgL"></div><div class="legend" id="lgR"></div>
+<div class="scale" id="scL"><span></span><label>20 µm</label></div>
+<div class="scale" id="scR"><span></span><label>20 µm</label></div>
+<div id="stats"></div>
+<div id="foot"><div id="cap"></div><div id="src"></div></div>
 <script type="module">
 import * as THREE from './three.module.js';
-const COL={vessel:0xd4434f,soma:0x8a5cf0,contact:0xff8a3d,endfoot:0xf5c542,proc:0x6fc9e0};
-const CLSCOL=[COL.proc,COL.soma,COL.endfoot,COL.contact];
-const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
-renderer.setPixelRatio(1);renderer.setSize(1920,1080,false);renderer.setScissorTest(true);
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-const J=async u=>(await fetch(u)).json();
+const MODE = new URLSearchParams(location.search).get('mode') || 'compare';
+const COL = {vessel:0xd4434f, soma:0x8a5cf0, contact:0xff8a3d,
+             endfoot:0xf5c542, proc:0x6fc9e0};
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'),
+  antialias:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.setSize(1920,1080,false);
+renderer.setScissorTest(true); renderer.outputColorSpace = THREE.SRGBColorSpace;
+const J = async u => (await fetch(u)).json();
 
-function groupFromCls(verts,faces,cls,wanted){
+function sub(verts, faces, cls, want){
   const idx=[];
-  for(let i=0;i<cls.length;i++) if(wanted.includes(cls[i])){idx.push(faces[3*i],faces[3*i+1],faces[3*i+2]);}
+  for(let i=0;i<cls.length;i++) if(want.includes(cls[i]))
+    idx.push(faces[3*i], faces[3*i+1], faces[3*i+2]);
   if(!idx.length) return null;
   const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts,3));
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-const panels=[];
-for(const [pi,n] of ['typA','vcA'].entries()){
+
+const NAMES = MODE==='hero' ? ['vcA'] : ['typA','vcA'];
+const panels = [];
+for(const n of NAMES){
   const meta=await J(n+'_meta.json'), cell=await J(n+'_cell.json'), ves=await J(n+'_vessel.json');
-  const scene=new THREE.Scene();
-  const root=new THREE.Group(); scene.add(root);
-  const mk=(geo,color,opacity,shiny)=>new THREE.Mesh(geo,new THREE.MeshPhongMaterial({
-     color,transparent:true,opacity,shininess:shiny?70:12,specular:shiny?0x556677:0x111111,
-     side:THREE.DoubleSide,depthWrite:opacity>0.85}));
-  const parts={};
-  parts.proc=mk(groupFromCls(cell.verts,cell.faces,cell.cls,[0]),COL.proc,0.34);
-  parts.soma=mk(groupFromCls(cell.verts,cell.faces,cell.cls,[1]),COL.soma,0.95);
-  const ge=groupFromCls(cell.verts,cell.faces,cell.cls,[2]);
-  parts.endfoot=ge?mk(ge,COL.endfoot,0.98):null;
-  const gc=groupFromCls(cell.verts,cell.faces,cell.cls,[3]);
-  parts.contact=gc?mk(gc,COL.contact,0.98):null;
+  const scene=new THREE.Scene(), root=new THREE.Group(); scene.add(root);
+  const mk=(g,color,op,shiny)=> g? new THREE.Mesh(g, new THREE.MeshPhongMaterial({
+      color, transparent:true, opacity:op, shininess:shiny?70:12,
+      specular:shiny?0x556677:0x111111, side:THREE.DoubleSide, depthWrite:op>0.85})) : null;
+  const P={};
+  P.proc    = mk(sub(cell.verts,cell.faces,cell.cls,[0]), COL.proc, 0.34);
+  P.soma    = mk(sub(cell.verts,cell.faces,cell.cls,[1]), COL.soma, 0.95);
+  P.endfoot = mk(sub(cell.verts,cell.faces,cell.cls,[2]), COL.endfoot, 0.98);
+  P.contact = mk(sub(cell.verts,cell.faces,cell.cls,[3]), COL.contact, 0.98);
   const vg=new THREE.BufferGeometry();
-  vg.setAttribute('position',new THREE.Float32BufferAttribute(ves.verts,3));
+  vg.setAttribute('position', new THREE.Float32BufferAttribute(ves.verts,3));
   vg.setIndex(ves.faces); vg.computeVertexNormals();
-  parts.vessel=mk(vg,COL.vessel,0.82,true);
-  for(const k in parts) if(parts[k]) root.add(parts[k]);
+  P.vessel = mk(vg, COL.vessel, 0.82, true);
+  for(const k in P) if(P[k]) root.add(P[k]);
   scene.add(new THREE.AmbientLight(0xffffff,0.52));
   const d1=new THREE.DirectionalLight(0xffffff,0.85); d1.position.set(1,1.1,1.4); scene.add(d1);
-  const d2=new THREE.DirectionalLight(0x90b8ff,0.4); d2.position.set(-1.2,-0.6,-1); scene.add(d2);
-  const cam=new THREE.PerspectiveCamera(31,960/1080,1,2000);
-  panels.push({meta,parts,scene,cam,root});
-  document.getElementById(pi?'sR':'sL').textContent=
-    `${meta.celltype.toLowerCase()} · ${meta.layer} · soma ${meta.soma_vol} µm³ · `+
-    `soma surface to lumen ${meta.gap_to_lumen_um.toFixed(1)} µm`;
-  const lg=document.getElementById(pi?'lgR':'lgL');
-  const items=[[COL.vessel,'blood vessel'],[COL.soma,'astrocyte cell body'],
-    [COL.proc,'processes']];
-  if(parts.endfoot) items.push([COL.endfoot,`endfoot contact (${meta.n_endfeet})`]);
-  if(parts.contact) items.push([COL.contact,'cell-body contact + sheath']);
-  lg.innerHTML=items.map(([c,t])=>
-    `<div><i style="background:#${c.toString(16).padStart(6,'0')}"></i>${t}</div>`).join('');
+  const d2=new THREE.DirectionalLight(0x90b8ff,0.40); d2.position.set(-1.2,-0.6,-1); scene.add(d2);
+  const W = NAMES.length>1 ? 960 : 1920;
+  panels.push({meta,P,scene,cam:new THREE.PerspectiveCamera(31, W/1080, 1, 3000)});
 }
-const stats=document.getElementById('stats');
-stats.innerHTML=panels.map((p,i)=>`<div class="card"><h4>${i?'vessel-coupled':'typical'}</h4>
-  <div class="row"><span>soma surface to lumen</span><b>${p.meta.gap_to_lumen_um.toFixed(1)} µm</b></div>
-  <div class="row"><span>distal endfeet</span><b>${p.meta.n_endfeet}</b></div>
-  <div class="row"><span>cell-body contact</span><b>${p.meta.clusters.some(c=>c.soma)?'yes':'no'}</b></div>
-  <div class="row"><span>vessel-apposed area</span><b>${p.meta.area_peri} µm²</b></div></div>`).join('');
 
-const R=panels[0].meta.radius_um;
-const DIST=R*3.75;
-function frame(p,t,spin){
-  const a=spin, el=0.30+0.12*Math.sin(t*0.33);
-  p.cam.position.set(DIST*Math.cos(a)*Math.cos(el),DIST*Math.sin(el),DIST*Math.sin(a)*Math.cos(el));
+const R = panels[0].meta.radius_um;
+const ease = x => x<=0?0 : x>=1?1 : x*x*(3-2*x);
+const seg  = (t,a,b) => ease((t-a)/(b-a));
+const hdrs = [document.getElementById('hL'), document.getElementById('hR')];
+const lgs  = [document.getElementById('lgL'), document.getElementById('lgR')];
+const scs  = [document.getElementById('scL'), document.getElementById('scR')];
+const KICK = {typA:['Typical astrocyte','#f5c542','Processes reach the vessel'],
+              vcA:['Vessel-coupled astrocyte','#ff8a3d','The cell body itself sits on it']};
+
+function layout(){
+  const two = NAMES.length>1;
+  document.getElementById('divider').style.display = two?'block':'none';
+  NAMES.forEach((n,i)=>{
+    const m=panels[i].meta, [kick,col,ttl]=KICK[n];
+    const left = two ? (i? 1014: 46) : 56;
+    hdrs[i].style.left=left+'px'; hdrs[i].style.width=(two?860:900)+'px';
+    hdrs[i].innerHTML = MODE==='turntable'
+      ? `<div class="kick" style="color:${col}">${kick}</div>`
+      : `<div class="kick" style="color:${col}">${kick}</div><div class="ttl">${ttl}</div>`+
+        `<div class="sub">${m.celltype.toLowerCase()} · ${m.layer} · soma ${m.soma_vol} µm³ · `+
+        `soma surface to lumen ${m.gap_to_lumen_um.toFixed(1)} µm</div>`;
+    lgs[i].style.left=left+'px';
+    lgs[i].style.top=(MODE==='turntable'?96:196)+'px';
+    const items=[[COL.vessel,'blood vessel'],[COL.soma,'astrocyte cell body'],
+                 [COL.proc,'processes']];
+    if(panels[i].P.endfoot) items.push([COL.endfoot,`endfoot contact (${m.n_endfeet})`]);
+    if(panels[i].P.contact) items.push([COL.contact,'cell-body contact + sheath']);
+    lgs[i].innerHTML = items.map(([c,t])=>
+      `<div><i style="background:#${c.toString(16).padStart(6,'0')}"></i>${t}</div>`).join('');
+    scs[i].style.left=(left+12)+'px'; scs[i].style.bottom='182px';
+  });
+  for(let i=NAMES.length;i<2;i++){hdrs[i].innerHTML='';lgs[i].innerHTML='';scs[i].style.display='none';}
+  document.getElementById('src').textContent =
+    'H01 human temporal cortex (Shapson-Coe et al. 2024) · c3 cell meshes at lod 2 · '+
+    'vessel surface from masking class 4 at 256 × 256 × 264 nm, anchored to the released lumen';
+  document.getElementById('stats').innerHTML = panels.map((p,i)=>
+    `<div class="card"><h4>${p.meta.gap_to_lumen_um<2?'vessel-coupled':'typical'}</h4>
+     <div class="row"><span>soma surface to lumen</span><b>${p.meta.gap_to_lumen_um.toFixed(1)} µm</b></div>
+     <div class="row"><span>distal endfeet</span><b>${p.meta.n_endfeet}</b></div>
+     <div class="row"><span>cell-body contact</span><b>${p.meta.clusters.some(c=>c.soma)?'yes':'no'}</b></div>
+     <div class="row"><span>vessel-apposed area</span><b>${p.meta.area_peri} µm²</b></div></div>`).join('');
+}
+layout();
+
+const CAPS = {
+ compare:[[0,'Two human astrocytes from the same cortex, 55 µm around each cell body.'],
+          [7,'Both send processes out through the neuropil.'],
+          [13,'A capillary runs through each territory.'],
+          [20,'The typical astrocyte reaches it only with the tips of its processes — endfeet.'],
+          [28,'The vessel-coupled astrocyte has its cell body pressed against the vessel wall.'],
+          [36,'Same cell type, same vessel. What differs is where the cell body sits.']],
+ hero:[[0,'One vessel-coupled astrocyte from human layer 4.'],
+       [6,'Its processes fill a territory about 80 µm across.'],
+       [13,'A capillary runs straight through that territory.'],
+       [20,'The cell body is not near the vessel — it is against it, at the limit of measurement.'],
+       [28,'Orange is the membrane within 1.2 µm of the vessel: a sheath, not a foot.'],
+       [36,'About 5% of human cortical astrocytes sit like this.']],
+ turntable:[[0,'']]};
+
+function camAt(p, t, spin, dist){
+  const el = 0.30 + 0.12*Math.sin(t*0.33);
+  p.cam.position.set(dist*Math.cos(spin)*Math.cos(el), dist*Math.sin(el),
+                     dist*Math.sin(spin)*Math.cos(el));
   p.cam.lookAt(0,0,0); p.cam.updateProjectionMatrix();
 }
-const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
-const seg=(t,a,b)=>ease((t-a)/(b-a));
-const CAPS=[[0,'Two human astrocytes from the same cortex, 55 µm around each cell body.'],
- [7,'Both send processes out through the neuropil.'],
- [13,'A capillary runs through each territory.'],
- [20,'The typical astrocyte reaches it only with the tips of its processes — endfeet.'],
- [28,'The vessel-coupled astrocyte has its cell body pressed against the vessel wall.'],
- [36,'Same cell type, same vessel. What differs is where the cell body sits.']];
-window.setup=()=>{};
-window.renderAt=(t)=>{
-  let cap=CAPS[0][1]; for(const [s,c] of CAPS) if(t>=s) cap=c;
-  document.getElementById('cap').textContent=cap;
-  const vOp=0.82*seg(t,12,17);
-  const efOp=seg(t,19,24), ctOp=seg(t,27,32);
-  stats.style.opacity=seg(t,34,37)*0.97;
-  for(const [i,p] of panels.entries()){
-    frame(p,t,t*0.30+(i?Math.PI*0.14:0));
-    p.parts.vessel.material.opacity=vOp;
-    p.parts.vessel.visible=vOp>0.02;
-    p.parts.proc.material.opacity=0.34*seg(t,4,9)*(1-0.38*seg(t,19,25));
-    p.parts.soma.material.opacity=0.95*seg(t,1,5);
-    if(p.parts.endfoot){p.parts.endfoot.material.opacity=0.98*efOp;p.parts.endfoot.visible=efOp>0.02;}
-    if(p.parts.contact){p.parts.contact.material.opacity=0.98*ctOp;p.parts.contact.visible=ctOp>0.02;}
-    renderer.setViewport(i*960,0,960,1080);
-    renderer.setScissor(i*960,0,960,1080);
-    renderer.render(p.scene,p.cam);
+
+window.setup = () => {};
+window.renderAt = (t) => {
+  const caps = CAPS[MODE] || CAPS.compare;
+  let cap = caps[0][1]; for(const [s,c] of caps) if(t>=s) cap=c;
+  document.getElementById('cap').textContent = cap;
+  document.getElementById('foot').style.display = MODE==='turntable' ? 'none' : 'block';
+
+  let vOp, efOp, ctOp, prOp, soOp, dist, stat=0;
+  if(MODE==='turntable'){
+    vOp=0.82; efOp=1; ctOp=1; prOp=0.16; soOp=0.97; dist=R*3.35;
+  } else if(MODE==='hero'){
+    vOp=0.82*seg(t,12,17); efOp=seg(t,19,24); ctOp=seg(t,26,31);
+    prOp=0.34*seg(t,3,8)*(1-0.55*seg(t,24,30)); soOp=0.95*seg(t,1,5);
+    dist = R*3.9 - R*1.35*seg(t,24,34);          // slow push-in to the contact
+    stat = seg(t,37,40)*0.97;
+  } else {
+    vOp=0.82*seg(t,12,17); efOp=seg(t,19,24); ctOp=seg(t,27,32);
+    prOp=0.34*seg(t,4,9)*(1-0.38*seg(t,19,25)); soOp=0.95*seg(t,1,5);
+    dist=R*3.75; stat=seg(t,34,37)*0.97;
   }
+  document.getElementById('stats').style.opacity = stat;
+
+  const W = NAMES.length>1 ? 960 : 1920;
+  panels.forEach((p,i)=>{
+    const rate = MODE==='turntable' ? 0.52 : 0.30;
+    camAt(p, t, t*rate + (i?Math.PI*0.14:0), dist);
+    p.P.vessel.material.opacity=vOp; p.P.vessel.visible=vOp>0.02;
+    p.P.proc.material.opacity=prOp;  p.P.proc.visible=prOp>0.01;
+    p.P.soma.material.opacity=soOp;
+    if(p.P.endfoot){p.P.endfoot.material.opacity=0.98*efOp; p.P.endfoot.visible=efOp>0.02;}
+    if(p.P.contact){p.P.contact.material.opacity=0.98*ctOp; p.P.contact.visible=ctOp>0.02;}
+    renderer.setViewport(i*W,0,W,1080); renderer.setScissor(i*W,0,W,1080);
+    renderer.render(p.scene,p.cam);
+  });
+  const px = 20*(1080/2)/(Math.tan(31*Math.PI/360)*dist);
+  scs.forEach(s=>{const b=s.querySelector('span'); if(b) b.style.width=px.toFixed(0)+'px';});
 };
-// 20 um scale bar: project a 20 um segment at the origin plane
-const px=20*(1080/2)/(Math.tan(31*Math.PI/360)*DIST);
-document.getElementById('sbL').style.width=px.toFixed(0)+'px';
-document.getElementById('sbR').style.width=px.toFixed(0)+'px';
 window.renderAt(0);
-window.READY=true;
+window.READY = true;
 </script></body></html>

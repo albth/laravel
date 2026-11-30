@@ -11,6 +11,7 @@ from scipy import ndimage as ndi
 from skimage import measure
 import trimesh, fast_simplification
 from cloudvolume import CloudVolume
+from vesselmesh import vessel_surface, vessel_mask_fine
 
 sid, seg, name = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 R = 55.0                       # um; human astrocytes are ~2x mouse
@@ -18,6 +19,7 @@ B = 'gs://h01-release/data/20210601'
 cv = lambda p: CloudVolume(f'{B}/{p}', progress=False, use_https=True,
                            fill_missing=True, parallel=False)
 c3_v, cb_v, ve_v = cv('c3'), cv('cell_bodies'), cv('blood_vessels_segmented')
+mk_v = cv('masking')
 mip = lambda v, res: next(i for i, s in enumerate(v.info['scales'])
                           if tuple(s['resolution'])[:2] == (res, res))
 
@@ -113,22 +115,19 @@ n_end = sum(1 for c in clusters if not c['soma'])
 print(f'  {len(clusters)} vessel contacts: {n_end} distal endfeet, '
       f'{len(clusters) - n_end} somatic', flush=True)
 
-# ---- vessel surface -------------------------------------------------------
-Ls = ndi.binary_closing(dout <= 0.3, iterations=1)
-vv, ff, _, _ = measure.marching_cubes(np.pad(Ls, 1).astype(np.float32), 0.5,
-                                      spacing=tuple(RVE))
-vv = vv - RVE + lo_v * RVE
-vm = trimesh.Trimesh(vv, ff, process=True)
-trimesh.smoothing.filter_taubin(vm, iterations=12)
-inside = np.linalg.norm(vm.vertices - cen, axis=1) < R + 2
-fk = inside[vm.faces].all(1)
-vm = trimesh.Trimesh(vm.vertices, vm.faces[fk], process=True)
-if len(vm.faces) > 220_000:
-    a, b = fast_simplification.simplify(
-        vm.vertices.astype(np.float32), vm.faces.astype(np.int32),
-        target_reduction=1 - 220_000 / len(vm.faces))
-    vm = trimesh.Trimesh(a, b, process=True)
-print(f'  vessel mesh: {len(vm.vertices)} verts, {len(vm.faces)} faces', flush=True)
+# ---- vessel surface ------------------------------------------------------
+# The lumen layer is 1056 nm in z -- it stores a 3 um capillary as ~3 voxels,
+# so meshing it gives 1 um stair steps. masking class 4 carries the same vessel
+# at 132 nm, so the DISPLAY surface is built from that, anchored to the lumen.
+# Every number in this project still comes from the lumen layer.
+VBOX = min(R + 4.0, 40.0)          # 128 nm over the full cell box OOMs a 15 GB host
+fine, Rf, lof = vessel_mask_fine(mk_v, ve_v, cen * 1000.0,
+                                 np.array([VBOX * 1000.0] * 3), res=256)
+vm = vessel_surface(fine, Rf, lof, level_um=0.0001, iso_nm=264.0,
+                    smooth_nm=(300, 300, 300), taubin=18,
+                    centre_um=cen, radius_um=VBOX - 1, max_faces=200_000)
+print(f'  vessel mesh: {len(vm.vertices)} verts, {len(vm.faces)} faces '
+      f'(from class 4 at {tuple(Rf)} nm)', flush=True)
 
 # ---- write ----------------------------------------------------------------
 def dump(path, verts, faces, extra=None):
