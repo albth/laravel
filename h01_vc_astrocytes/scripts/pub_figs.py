@@ -50,6 +50,8 @@ hnul = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(f'{H01}/pass2_null_w*
 hnul = hnul.dropna(subset=['soma_id'])
 h3 = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(f'{H01}/pass3_contacts*.csv'))]) \
     if glob.glob(f'{H01}/pass3_contacts*.csv') else pd.DataFrame()
+if len(h3):
+    h3 = h3.drop_duplicates('soma_id')          # the sweep ran in several shards
 H_ORDER = [('MG_OPC', 'microglia / OPC'), ('OLIGO', 'oligodendrocyte'),
            ('ASTROCYTE', 'astrocyte'), ('PYRAMIDAL', 'pyramidal'),
            ('INTERNEURON', 'interneuron')]
@@ -254,3 +256,14 @@ if len(h3):
           f'canonical {c.endfoot_contact_um2.median():.1f} um2')
     print(f'human cleft coverage vc {v.frac_syn.median():.3f}  '
           f'canonical {c.frac_syn.median():.3f}')
+    from scipy import stats as _st
+    hh = h3[h3.area_total_um2 > 0].copy()
+    hh['peri_pct'] = 100 * (hh.soma_contact_um2 + hh.endfoot_contact_um2) / hh.area_total_um2
+    vv, cc = hh[hh.grp == 'vc'], hh[hh.grp == 'canonical']
+    print(f'human perivascular %% of membrane  vc {vv.peri_pct.median():.2f}  '
+          f'canonical {cc.peri_pct.median():.2f}  '
+          f'p={_st.mannwhitneyu(vv.peri_pct, cc.peri_pct).pvalue:.1e}')
+    print(f'human total membrane  vc {vv.area_total_um2.median():.0f}  '
+          f'canonical {cc.area_total_um2.median():.0f} um2')
+    print(f'human n endfeet  vc {vv.n_endfeet.median():.0f}  canonical {cc.n_endfeet.median():.0f}')
+    print(f'human soma contact p={_st.mannwhitneyu(vv.soma_contact_um2, cc.soma_contact_um2).pvalue:.1e}')
