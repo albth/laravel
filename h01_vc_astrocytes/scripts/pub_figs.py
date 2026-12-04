@@ -14,11 +14,23 @@ H01 = '/tmp/claude-0/-home-user-laravel/b27e7329-1d04-5587-b49d-00c5a0208523/scr
 MIC = '/home/user/laravel/microns_vc_astrocytes/results'
 OUT = H01
 
-INK, MUT, GRID = '#1a1a1a', '#666666', '#dcdcdc'
-MOUSE, HUMAN = '#3573b9', '#d9622b'
-VC, NONVC, CHANCE = '#7048b6', '#9aa3ad', '#c7ccd2'
+INK, MUT, GRID = '#1a1a1a', '#666666', '#d5d5d5'
+# Palette taken from the supplied figures: the box fills there are the base
+# colour at 50% alpha on white, so the bases recover exactly.
+PURPLE = '#8840D0'     # vessel-coupled
+BLUE   = '#1060C0'     # canonical / non-vc / non-neuronal
+CRIMSON = '#C01858'    # contact component, second vc series
+ORANGE = '#E86830'     # neurons / human
+MOUSE, HUMAN = BLUE, ORANGE
+VC, NONVC, CHANCE = PURPLE, BLUE, '#BFBFBF'
+
+# Arial is not installed in this environment. Liberation Sans is the
+# metric-compatible substitute (identical advance widths), and Arial is listed
+# first so the figures pick it up automatically wherever it is available.
 plt.rcParams.update({
-    'font.size': 9, 'font.family': 'DejaVu Sans',
+    'font.size': 9, 'font.family': 'sans-serif',
+    'font.sans-serif': ['Arial', 'Liberation Sans', 'Helvetica', 'DejaVu Sans'],
+    'pdf.fonttype': 42, 'ps.fonttype': 42,
     'axes.edgecolor': INK, 'axes.linewidth': 0.8, 'axes.labelsize': 9,
     'axes.labelcolor': INK, 'text.color': INK,
     'xtick.color': INK, 'ytick.color': INK, 'xtick.labelsize': 8.5,
@@ -215,12 +227,12 @@ panel_letter(ax[1], 'b')
 groups, cols, vals = [], [], []
 groups += ['mouse\nvc', 'mouse\nnon-vc']
 vals += [vc_.soma_peri.values, nv_.soma_peri.values]
-cols += [MOUSE, CHANCE]
+cols += [PURPLE, BLUE]
 if len(h3):
     groups += ['human\nvc', 'human\ncanonical']
     vals += [h3[h3.grp == 'vc'].soma_contact_um2.values,
              h3[h3.grp == 'canonical'].soma_contact_um2.values]
-    cols += [HUMAN, CHANCE]
+    cols += [PURPLE, BLUE]
 bp = ax[2].boxplot(vals, widths=0.55, patch_artist=True, showfliers=False,
                    medianprops=dict(color=INK, lw=1.5),
                    whiskerprops=dict(color=INK, lw=0.9),
