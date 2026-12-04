@@ -4,3 +4,9 @@
 Homestead.yaml
 Homestead.json
 .env
+
+# stray run logs from analysis jobs launched with the wrong cwd
+/p3_*.log
+/w[0-9].log
+/pass1b*.log
+/n[0-9].log
